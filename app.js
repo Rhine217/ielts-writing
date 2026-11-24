@@ -2849,7 +2849,16 @@ function bindEvents() {
     finishNavigation();
   });
 
-  [els.entryTitle, els.promptText, els.essayType, els.practiceDate, els.entrySource, els.topicSelect, els.thinkingText, els.draftReasonTR, els.draftReasonCC, els.draftReasonLR, els.draftReasonGRA].forEach((input) => {
+  // Custom selects commit via `change`, not `input`.
+  [els.essayType, els.topicSelect].forEach((select) => {
+    select.addEventListener("change", () => {
+      saveEntryField(select);
+      persist();
+      renderEntryList();
+    });
+  });
+
+  [els.entryTitle, els.promptText, els.practiceDate, els.entrySource, els.thinkingText, els.draftReasonTR, els.draftReasonCC, els.draftReasonLR, els.draftReasonGRA].forEach((input) => {
     input.addEventListener("input", () => {
       saveEntryField(input);
       persist();
