@@ -2354,6 +2354,18 @@ body:has(.library-drawer[open]) { overflow: hidden; }
   margin-bottom: var(--space-3);
 }
 .entry-list { scrollbar-width: thin; overscroll-behavior: contain; }
+.entry-list-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.entry-list-summary .text-button { padding: var(--space-1); }
 .entry-card { padding: var(--space-3); border-radius: var(--control-radius); }
 .entry-card:hover { transform: none; background: var(--soft); }
 .entry-card.active { background: var(--accent-soft); box-shadow: none; }
@@ -2572,6 +2584,7 @@ body:has(.library-drawer[open]) { overflow: hidden; }
 .sync-info { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-3); }
 .sync-info .sync-badge { flex: 0 0 auto; }
 .sync-info .sync-status { overflow-wrap: anywhere; margin: 0; }
+.data-record-count { color: var(--muted); font-size: var(--text-small); margin: 0 0 var(--space-3); }
 .data-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .data-actions button { padding-inline: var(--space-2); font-size: var(--text-body); }
 .data-dialog .sync-toggle { margin-block: var(--space-4); }

@@ -923,10 +923,11 @@ function setLoadedData(data) {
   state.migrationReport = data.migrationReport || null;
   mergePreferences(data.preferences);
   state.currentId = "";
-  state.mode = "task2";
+  state.mode = data.entries.length && data.entries.every(({ mode }) => mode === "task1") ? "task1" : "task2";
   state.bankTab = "expression";
   state.libraryBankTab = "expression";
   state.libraryPage = 1;
+  clearEntryFilters();
   for (const id of libraryFilterIds) {
     const field = document.getElementById(id);
     if (field.type === "checkbox") field.checked = false;
@@ -1087,7 +1088,7 @@ function parseDataText(text) {
   return migrateData(JSON.parse(text));
 }
 
-async function adoptFile(handle, text, autoSave = false, nameOverride = "", lastModified = null) {
+async function adoptFile(handle, text, autoSave = false, nameOverride = "", lastModified = null, restoring = false) {
   try {
     const raw = JSON.parse(text);
     const data = migrateData(raw);
@@ -1109,7 +1110,9 @@ async function adoptFile(handle, text, autoSave = false, nameOverride = "", last
     applyFontScale(state.fontScale);
     renderAll();
     renderSyncStatus();
-    showToast(`已加载「${sourceName}」· ${state.entries.length} 篇${legacy ? migrationSummary(data) : ""}`);
+    if (!restoring) {
+      showToast(`已加载「${sourceName}」· ${$("#dataRecordCount").textContent}${legacy ? migrationSummary(data) : ""}`);
+    }
     return true;
   } catch (error) {
     showToast(`读取文件失败：${error.message}`, "error");
@@ -1306,7 +1309,7 @@ async function restoreFileBinding() {
       await storeFileHandle(null);
       return false;
     }
-    return adoptFile(handle, text, state.autoSave, "", file.lastModified);
+    return adoptFile(handle, text, state.autoSave, "", file.lastModified, true);
   } catch (error) {
     console.warn("恢复文件绑定失败", error);
     renderSyncStatus();
@@ -2104,18 +2107,39 @@ function renderSummary() {
   els.saveSummaryBtn.classList.toggle("hidden", !state.editingSummary);
 }
 
+function clearEntryFilters() {
+  els.typeFilter.value = "all";
+  els.topicFilter.value = "all";
+  els.entrySearch.value = "";
+}
+
+function resetEntryFilters() {
+  clearEntryFilters();
+  syncAllSelects();
+  renderEntryList();
+  els.entrySearch.focus();
+}
+
 function renderEntryList() {
   const typeFilter = els.typeFilter.value || "all";
   const topicFilter = els.topicFilter.value || "all";
   const query = (els.entrySearch.value || "").trim().toLowerCase();
-  const entries = state.entries.filter((entry) => {
-    const typeMatch = entry.mode === state.mode && (typeFilter === "all" || entry.essayType === typeFilter);
-    const topicMatch = state.mode !== "task2" || topicFilter === "all" || entry.topic === topicFilter;
+  const taskEntries = state.entries.filter(({ mode }) => mode === state.mode);
+  const filteredTopic = state.mode === "task2" && topicFilter !== "all";
+  const filtered = Boolean(query || typeFilter !== "all" || filteredTopic);
+  const entries = taskEntries.filter((entry) => {
+    const typeMatch = typeFilter === "all" || entry.essayType === typeFilter;
+    const topicMatch = !filteredTopic || entry.topic === topicFilter;
     if (!typeMatch || !topicMatch) return false;
     if (!query) return true;
     const haystack = [entry.title, entry.topic, entry.essayType, htmlToText(entry.prompt)].join(" ").toLowerCase();
     return haystack.includes(query);
   });
+  const total = state.entries.length;
+  const task1 = state.mode === "task1" ? taskEntries.length : total - taskEntries.length;
+  $("#entryListStatus").textContent = `显示 ${entries.length} / ${taskEntries.length} 篇 · 全部 ${total} 篇`;
+  $("#clearEntryFilters").hidden = !filtered;
+  $("#dataRecordCount").textContent = `共 ${total} 篇作文 · Task 1：${task1} · Task 2：${total - task1}`;
 
   els.entryList.innerHTML = entries
     .map((entry) => {
@@ -2136,7 +2160,7 @@ function renderEntryList() {
         </button>
       `;
     })
-    .join("") || (query || typeFilter !== "all" || (state.mode === "task2" && topicFilter !== "all")
+    .join("") || (filtered
       ? '<div class="entry-empty"><p>没有符合条件的作文。</p><button class="text-button" data-reset-entry-filters type="button">重置搜索和筛选</button></div>'
       : '<div class="entry-empty"><p>这个 Task 还没有练习记录。</p><button class="text-button" data-start-entry type="button">新建第一篇</button></div>');
 }
@@ -2825,15 +2849,11 @@ function bindEvents() {
     clearTimeout(entrySearchTimer);
     entrySearchTimer = setTimeout(renderEntryList, 150);
   });
+  $("#clearEntryFilters").addEventListener("click", resetEntryFilters);
 
   els.entryList.addEventListener("click", (event) => {
     if (event.target.closest("[data-reset-entry-filters]")) {
-      els.typeFilter.value = "all";
-      els.topicFilter.value = "all";
-      els.entrySearch.value = "";
-      syncAllSelects();
-      renderEntryList();
-      els.entrySearch.focus();
+      resetEntryFilters();
       return;
     }
     if (event.target.closest("[data-start-entry]")) {
@@ -3469,6 +3489,8 @@ function init() {
     startup.hidden = true;
     $("#workspace").removeAttribute("aria-busy");
     $("#workspace").inert = false;
+    $("#dataToolsBtn").disabled = false;
+    $("#homeDataToolsBtn").disabled = false;
   });
 }
 

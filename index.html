@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <link rel="stylesheet" href="styles.css?v=34" />
   </head>
   <body>
     <div class="app-shell" id="appShell">
@@ -59,12 +59,16 @@
             <input id="entrySearch" type="search" placeholder="标题 / 话题 / 题目" />
           </label>
 
+          <div class="entry-list-summary">
+            <span id="entryListStatus" role="status"></span>
+            <button class="text-button" id="clearEntryFilters" type="button" hidden>清除筛选</button>
+          </div>
           <div class="entry-list" id="entryList" aria-label="作文列表"></div>
 
           <div class="sidebar-footer">
             <button class="secondary-button" id="newEntryBtn" type="button">新建复盘</button>
             <button class="secondary-button" id="openLibraryBtn" type="button">素材库复习</button>
-            <button class="secondary-button" id="dataToolsBtn" type="button">数据文件与备份</button>
+            <button class="secondary-button" id="dataToolsBtn" type="button" disabled>数据文件与备份</button>
           </div>
         </div>
       </aside>
@@ -82,7 +86,7 @@
             </div>
             <div class="topbar-actions">
               <button class="primary-button" id="homeNewEntryBtn" type="button">新建复盘</button>
-              <button class="secondary-button" id="homeDataToolsBtn" type="button">导入 / 导出 JSON</button>
+              <button class="secondary-button" id="homeDataToolsBtn" type="button" disabled>导入 / 导出 JSON</button>
             </div>
           </div>
 
@@ -522,6 +526,7 @@
         <span class="sync-badge" id="syncBadge">本地</span>
         <p class="sync-status" id="syncStatus" role="status">数据保存在此浏览器</p>
       </div>
+      <p class="data-record-count" id="dataRecordCount"></p>
       <section class="data-actions">
         <button class="primary-button" id="openFileBtn" type="button">打开 / 绑定 JSON</button>
         <button class="secondary-button" id="downloadBackupBtn" type="button">导出备份</button>
@@ -567,6 +572,6 @@
     </dialog>
     <script src="materials.js?v=32"></script>
     <script src="material-ui.js?v=32"></script>
-    <script src="app.js?v=33"></script>
+    <script src="app.js?v=34"></script>
   </body>
 </html>
