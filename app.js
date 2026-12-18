@@ -1552,30 +1552,69 @@ function importSection(text, marker) {
   return text.slice(from, end).trim();
 }
 
-function parseImportScores(text) {
+function parseImportScores(text, mode = "task2") {
   const scores = {};
-  const grab = (key, pattern) => {
-    const match = text.match(pattern);
-    if (match) scores[key] = normalizeScore(match[1].trim());
+  const source = String(text || "").replace(/\r\n?/g, "\n").replace(/\*\*/g, "");
+
+  // Task 1 在界面上显示 TA，但历史数据仍统一存储在 tr 字段；
+  // 同时兼容 Task 2 的 TR，避免导入时出现维度名称不匹配。
+  const preferredFirstDimension = mode === "task1" ? "TA" : "TR";
+  const dimensionKey = (label) => {
+    const value = String(label || "").toUpperCase();
+    if (value === "TA" || value === "TR") return "tr";
+    if (value === "CC" || value === "LR" || value === "GRA") return value.toLowerCase();
+    return "";
   };
-  // 总分：兼容 "总分：6.5" "总分 6.5" "总分：Band 6.5" "总分(6.5分)" 等写法
-  grab("total", /总分[：:（(]?\s*[^\d\n]{0,6}?([\d.]+)/);
-  // 只有"最终写作分"时兜底
-  if (!scores.total) grab("total", /写作分[：:（(]?\s*[^\d\n]{0,6}?([\d.]+)/);
-  // 四维：兼容 "TR：6" "TR 6" "TR（理由）：6" 等写法（关键词后最多隔 16 个非数字字符）
-  ["tr", "cc", "lr", "gra"].forEach((dim) => {
-    grab(dim, new RegExp(`\\b${dim.toUpperCase()}[：:（(]?[^\\d\\n]{0,16}?([\\d.]+)`, "i"));
-  });
-  // 打分依据：从"打分依据："标题后按 TR/CC/LR/GRA 标签提取（直到下一个标签行或结尾）
-  const reasons = {};
-  const reasonHeader = text.match(/打分依据[：:]\s*([\s\S]*)$/);
-  if (reasonHeader) {
-    ["tr", "cc", "lr", "gra"].forEach((dim) => {
-      const label = dim.toUpperCase();
-      const match = reasonHeader[1].match(new RegExp(`${label}[：:]\\s*([\\s\\S]*?)(?=\\n\\s*(?:TR|CC|LR|GRA)[：:]|$)`, "i"));
-      if (match) reasons[dim] = match[1].trim();
-    });
+
+  // 「评分依据」和旧版「打分依据」都可能出现；分数只在该标题之前解析，
+  // 防止评分理由正文中的数字被误识别为分数。
+  const reasonHeading = /^\s*(?:评分依据|打分依据)\s*[：:]/im.exec(source);
+  const scoreText = reasonHeading ? source.slice(0, reasonHeading.index) : source;
+
+  const totalMatch = scoreText.match(/^\s*(?:总分|最终写作分)\s*[：:（(]?\s*(?:Band\s*)?(\d+(?:\.\d+)?)/im);
+  if (totalMatch) scores.total = normalizeScore(totalMatch[1]);
+
+  // 支持四项分数同一行用「｜」分隔，也支持每项单独占一行。
+  const scorePattern = /(?:^|[|｜\n])\s*(?:[-•*]\s*)?(TA|TR|CC|LR|GRA)\s*(?:\([^)]*\)|（[^）]*）)?\s*(?:[：:]\s*|\s+)(?:Band\s*)?(\d+(?:\.\d+)?)/gim;
+  const scoreMatches = [...scoreText.matchAll(scorePattern)];
+  const seenScores = new Set();
+  for (const match of scoreMatches) {
+    const label = match[1].toUpperCase();
+    const key = dimensionKey(label);
+    if (!key) continue;
+    const preferred = key === "tr" ? preferredFirstDimension : key.toUpperCase();
+    // 若文本同时出现 TA 和 TR，优先采用与当前作文类型对应的标签。
+    if (!seenScores.has(key) || label === preferred) {
+      scores[key] = normalizeScore(match[2]);
+      seenScores.add(key);
+    }
   }
+
+  // 评分依据提取：接受「评分依据：」或「打分依据：」，
+  // 接受 TA/TR 两种首维度名称，并将其统一映射到内部 tr 字段。
+  const reasons = {};
+  if (reasonHeading) {
+    const reasonBody = source.slice(reasonHeading.index).replace(/^\s*(?:评分依据|打分依据)\s*[：:]\s*/, "");
+    const reasonPattern = /(?:^|\n|[|｜])\s*(?:[-•*]\s*)?(TA|TR|CC|LR|GRA)\s*[：:]\s*/gim;
+    const reasonMatches = [...reasonBody.matchAll(reasonPattern)];
+    const preferred = preferredFirstDimension;
+    const reasonCandidates = {};
+    for (let i = 0; i < reasonMatches.length; i++) {
+      const match = reasonMatches[i];
+      const label = match[1].toUpperCase();
+      const key = dimensionKey(label);
+      if (!key) continue;
+      const contentStart = match.index + match[0].length;
+      const contentEnd = i + 1 < reasonMatches.length ? reasonMatches[i + 1].index : reasonBody.length;
+      const value = reasonBody.slice(contentStart, contentEnd).trim().replace(/^[|｜]\s*/, "").trim();
+      if (!value) continue;
+      if (!reasonCandidates[key] || (key === "tr" && label === preferred)) {
+        reasonCandidates[key] = value;
+      }
+    }
+    Object.assign(reasons, reasonCandidates);
+  }
+
   scores.reasons = reasons;
   return scores;
 }
@@ -1815,7 +1854,7 @@ function applyParsedImport() {
     return;
   }
 
-  const scores = parseImportScores(importSection(raw, "【分数】"));
+  const scores = parseImportScores(importSection(raw, "【分数】"), entry.mode);
   const evalSections = parseImportEvaluation(importSection(raw, "【评语】"));
   const corrections = parseImportCorrections(importSection(raw, "【错误】"));
   const bank = parseImportBank(importSection(raw, "【表达】"), entry.mode);
